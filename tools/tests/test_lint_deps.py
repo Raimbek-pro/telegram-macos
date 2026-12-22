@@ -562,6 +562,16 @@ let important = "import Fake"
         self.assertEqual(modules, ["Foundation", "Feature", "Kit", "Old", "Open", "Tools", "Debug"])
         self.assertEqual([entry[0] for entry in entries if entry[0]], ["#if", "#endif"])
 
+    def test_block_comment_imports(self):
+        nested = "/* outer\n/* inner */\nimport FakeNested\n*/\nimport Real\n"
+        self.assertEqual([entry[2] for entry in lint_deps.swift_imports(nested) if entry[2]], ["Real"])
+
+        midline = "let x = 1 /*\nimport FakeMidline\n*/\nimport Real\n"
+        self.assertEqual([entry[2] for entry in lint_deps.swift_imports(midline) if entry[2]], ["Real"])
+
+        line_comment = "// /*\nimport Real\n"
+        self.assertEqual([entry[2] for entry in lint_deps.swift_imports(line_comment) if entry[2]], ["Real"])
+
     def test_conditions(self):
         self.assertIs(lint_deps._condition("SHARE", {"SHARE"}, {"SHARE"}), True)
         self.assertIs(lint_deps._condition("!SHARE", set(), {"SHARE"}), True)

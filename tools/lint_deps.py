@@ -407,28 +407,58 @@ def _hidden_ranges(text):
     n = len(text)
     while position < n:
         string = text.find('"""', position)
+        quote = text.find('"', position)
         comment = text.find("/*", position)
-        if string < 0 and comment < 0:
+        line_comment = text.find("//", position)
+        candidates = [(i, kind) for i, kind in ((string, '"""'), (quote, '"'), (comment, "/*"), (line_comment, "//")) if i >= 0]
+        if not candidates:
             break
-        if comment < 0 or 0 <= string < comment:
-            after = string + 3
+        start, kind = min(candidates, key=lambda item: (item[0], -len(item[1])))
+        if kind == "//":
+            end = text.find("\n", start + 2)
+            position = n if end < 0 else end + 1
+            continue
+        if kind == '"':
+            cursor = start + 1
+            while cursor < n and text[cursor] != "\n":
+                if text[cursor] == "\\":
+                    cursor += 2
+                    continue
+                if text[cursor] == '"':
+                    cursor += 1
+                    break
+                cursor += 1
+            position = cursor
+            continue
+        if kind == '"""':
+            after = start + 3
             while after < n and text[after] in " \t":
                 after += 1
             if after >= n or text[after] != "\n":
-                position = string + 3
+                position = start + 3
                 continue
             close = text.find('"""', after)
             while close >= 0 and text[text.rfind("\n", 0, close) + 1:close].strip():
                 close = text.find('"""', close + 3)
             end = n if close < 0 else close + 3
-            ranges.append((string, end))
+            ranges.append((start, end))
         else:
-            if text[text.rfind("\n", 0, comment) + 1:comment].strip():
-                position = comment + 2
-                continue
-            close = text.find("*/", comment + 2)
-            end = n if close < 0 else close + 2
-            ranges.append((comment, end))
+            depth = 1
+            cursor = start + 2
+            while cursor < n and depth:
+                opening = text.find("/*", cursor)
+                closing = text.find("*/", cursor)
+                if closing < 0:
+                    cursor = n
+                    break
+                if 0 <= opening < closing:
+                    depth += 1
+                    cursor = opening + 2
+                else:
+                    depth -= 1
+                    cursor = closing + 2
+            end = cursor
+            ranges.append((start, end))
         position = end
     return ranges
 
